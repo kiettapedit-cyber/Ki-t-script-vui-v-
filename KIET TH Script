@@ -1,0 +1,423 @@
+-- MenuFull3.lua: menu 16 tab, đa ngôn ngữ VI/EN (chạy độc lập)
+-- LocalScript -> StarterPlayer > StarterPlayerScripts
+
+local __ok, __err = xpcall(function()
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local TeleportService = game:GetService("TeleportService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local VirtualUser = game:GetService("VirtualUser")
+local SoundService = game:GetService("SoundService")
+
+local player = Players.LocalPlayer
+local IMAGE_ID = "rbxassetid://117057497540726"
+local HOTKEY = Enum.KeyCode.RightShift
+local SAVE_FILE = "KIET DEP Zaii_settings.json"
+local SCRIPT_FILE = "KIET DEP Zaii_script.lua"
+
+local BG = Color3.fromRGB(24, 25, 32)
+local BTN_BG = Color3.fromRGB(38, 40, 52)
+local OFF_COLOR = Color3.fromRGB(60, 63, 80)
+
+local function cam() return workspace.CurrentCamera end
+local function char() return player.Character end
+local function hum() local c = char() return c and c:FindFirstChildOfClass("Humanoid") end
+local function root() local c = char() return c and c:FindFirstChild("HumanoidRootPart") end
+local FN = {} -- gom hàm chức năng vào một bảng (tránh vượt giới hạn 200 biến local)
+
+-- ================= CÀI ĐẶT (LƯU / TẢI) =================
+local function loadSettings()
+	if typeof(readfile) ~= "function" or typeof(isfile) ~= "function" then return {} end
+	local ok, r = pcall(function()
+		if isfile(SAVE_FILE) then return HttpService:JSONDecode(readfile(SAVE_FILE)) end
+		return {}
+	end)
+	return (ok and type(r) == "table") and r or {}
+end
+
+local cfg = loadSettings()
+local function default(k, v) if cfg[k] == nil then cfg[k] = v end end
+default("Accent", {88, 101, 242})
+default("Theme", "static")
+default("Lang", "VI")
+default("WalkSpeed", 16)
+default("JumpPower", 50)
+default("GlassOn", false)
+default("GlassHex", "#1A1B26")
+default("GlassClarity", 55)
+default("Binds", {})
+default("Floats", {})
+default("AutoFloat", true)
+default("Profiles", {})
+default("Gui", {})
+for k, v in pairs({master = 0, bg = 0, btn = 0, stroke = 0, text = 0, glow = 2}) do
+	if cfg.Gui[k] == nil then cfg.Gui[k] = v end
+end
+
+local saveToken = 0
+local function scheduleSave()
+	if typeof(writefile) ~= "function" then return end
+	saveToken += 1
+	local my = saveToken
+	task.delay(0.5, function()
+		if my == saveToken then
+			pcall(function() writefile(SAVE_FILE, HttpService:JSONEncode(cfg)) end)
+		end
+	end)
+end
+
+-- ================= NGÔN NGỮ =================
+local EN = {}
+local function en(t) for k, v in pairs(t) do EN[k] = v end end
+
+local COLORS = {
+	{"Xanh lá", "Green", 0, 200, 80}, {"Xanh lá v2", "Green v2", 60, 220, 60}, {"Xanh lá v3", "Green v3", 0, 255, 127},
+	{"Xanh Mint", "Mint Green", 152, 255, 200}, {"Xanh lá chuối", "Lime Green", 191, 255, 0}, {"Xanh ngọc bảo", "Emerald Green", 80, 200, 120},
+	{"Đỏ tươi", "Bright Red", 255, 40, 40}, {"Đỏ v2", "Red v2", 230, 30, 60}, {"Đỏ v3", "Red v3", 255, 80, 80},
+	{"Đỏ thẫm", "Dark Red", 139, 0, 0}, {"Đỏ huyết dụ", "Crimson Red", 220, 20, 60},
+	{"Xanh dương", "Blue", 0, 100, 255}, {"Xanh dương v2", "Blue v2", 30, 144, 255}, {"Xanh ngọc (Cyan)", "Cyan", 0, 255, 255},
+	{"Xanh băng", "Ice Blue", 175, 238, 238}, {"Xanh bầu trời", "Sky Blue", 135, 206, 235}, {"Xanh hải quân", "Navy Blue", 20, 30, 140},
+	{"Tím", "Purple", 148, 0, 211}, {"Tím v2", "Purple v2", 170, 80, 255}, {"Tím hồng (Magenta)", "Magenta", 255, 0, 255},
+	{"Tím hoa oải hương", "Lavender", 200, 190, 250}, {"Tím đậm", "Dark Violet", 75, 0, 130},
+	{"Vàng", "Yellow", 255, 230, 0}, {"Vàng chanh", "Lemon Yellow", 230, 255, 60}, {"Cam", "Orange", 255, 140, 0},
+	{"Cam cháy", "Dark Orange", 255, 90, 0}, {"Vàng hoàng gia", "Royal Gold", 255, 200, 40},
+	{"Hồng", "Pink", 255, 150, 200}, {"Hồng đậm", "Hot Pink", 255, 20, 147}, {"Hồng hoa hồng", "Rose Pink", 255, 102, 153},
+	{"Nâu gỗ", "Brown", 139, 90, 43}, {"Xám kim loại", "Metallic Gray", 160, 165, 175},
+	{"Trắng tinh", "Pure White", 255, 255, 255}, {"Đen tuyền", "Dark Black", 12, 12, 12},
+}
+for _, c in ipairs(COLORS) do EN[c[1]] = c[2] end
+
+local RAINBOWS = {
+	{"rainbow", "Cầu vồng mượt", "Smooth Rainbow"}, {"fast", "Cầu vồng siêu tốc", "Fast Rainbow"},
+	{"flash", "Cầu vồng nhấp nháy", "Flash Rainbow"}, {"pastel", "Cầu vồng Pastel", "Pastel Rainbow"},
+	{"neon", "Cầu vồng Neon sáng", "Bright Neon Rainbow"}, {"dark", "Cầu vồng huyền bí", "Dark Rainbow"},
+	{"ice", "Cầu vồng Băng lạnh", "Ice Cold Rainbow"}, {"fire", "Cầu vồng Lửa ấm", "Warm Fire Rainbow"},
+}
+for _, r in ipairs(RAINBOWS) do EN[r[2]] = r[3] end
+
+en({
+	-- Tab
+	["Trang chủ"] = "Home", ["Bầu trời"] = "Sky", ["Hiệu ứng FE"] = "Effects", ["Giải trí"] = "Entertainment",
+	["Người chơi"] = "Player", ["NPC"] = "NPC", ["Máy chủ"] = "Server", ["Công cụ"] = "Tool", ["Giao diện"] = "UI Themes",
+	["Thế giới"] = "World", ["Ngôn ngữ"] = "Language", ["Thông tin"] = "Profile", ["Khác"] = "Other",
+	["Tạo Script"] = "Create Script", ["Kính lỏng"] = "Glass / Gui", ["Màu chữ"] = "Text Color",
+	["Tìm chức năng"] = "Search", ["Đang bật:"] = "Active:", ["Không có"] = "None",
+	["Cấu hình"] = "Profiles", ["Phím tắt"] = "Hotkeys", ["Tên cấu hình..."] = "Profile name...",
+	["Chưa chọn cấu hình"] = "No profile selected", ["Lưu cấu hình"] = "Save profile",
+	["Nạp cấu hình đã chọn"] = "Load selected profile", ["Xóa cấu hình đã chọn"] = "Delete selected profile",
+	["Hãy nhập tên cấu hình"] = "Enter a profile name", ["Đã nạp cấu hình"] = "Profile loaded",
+	["Đã xóa cấu hình"] = "Profile deleted", ["Hãy chọn cấu hình trước"] = "Select a profile first",
+	["Chạm vào chức năng rồi nhấn một phím trên bàn phím để gán. Backspace để xóa phím."] = "Tap a feature, then press a keyboard key to bind it. Backspace to clear.",
+	["Nạp xong, chạy lại script để thanh trượt hiện đúng giá trị."] = "After loading, rerun the script so sliders show the right values.",
+	["Nút nổi"] = "Floating", ["BẬT"] = "ON", ["TẮT"] = "OFF", ["Đã ghim"] = "Pinned",
+	["Gỡ tất cả nút nổi"] = "Remove all floating buttons",
+	["Tự hiện nút nổi khi bật"] = "Auto show floating button when enabled",
+	["Nhập một hoặc nhiều ID nhạc (cách nhau bằng dấu cách) để tạo danh sách phát."] = "Enter one or more music IDs (space separated) to make a playlist.",
+	["Đang phát: "] = "Playing: ", ["ID này không phát được: "] = "This ID can't be played: ",
+	["Không có ID nào phát được"] = "No playable ID",
+	["Danh sách gợi ý (chạm để phát):"] = "Suggested songs (tap to play):",
+	["Phát tất cả gợi ý"] = "Play all suggestions", ["Phát ngẫu nhiên"] = "Shuffle play", ["Bài kế"] = "Next", ["Bài trước"] = "Previous",
+	["Đưa nút nổi về giữa màn hình"] = "Move floating buttons to center",
+	["Nhập UserId..."] = "Enter UserId...", ["Tạo NPC theo UserId"] = "Create NPC by UserId",
+	["NPC đi theo tôi"] = "NPC follows me", ["NPC đi lang thang"] = "NPC wanders",
+	["NPC nhảy múa"] = "NPC dances", ["Điệu 1"] = "Dance 1", ["Điệu 2"] = "Dance 2", ["Điệu 3"] = "Dance 3",
+	["NPC chạy nhanh"] = "NPC runs fast", ["NPC nhảy cao"] = "NPC jumps high", ["NPC đứng trên không"] = "NPC stands in air",
+	["Trang bị dụng cụ cho NPC"] = "Equip NPCs with my tools", ["Hiệu ứng NPC:"] = "NPC effects:",
+	["Gỡ hiệu ứng NPC"] = "Remove NPC effects", ["Không tạo được NPC"] = "Could not create NPC",
+	["UserId không hợp lệ"] = "Invalid UserId",
+	["Chạm vào chức năng để ghim thành nút nổi trên màn hình. Kéo tên nút để di chuyển, bấm X để gỡ."] = "Tap a feature to pin it as a floating button. Drag the title to move it, tap X to remove.",
+	-- Notify
+	["Đã bật: "] = "Enabled: ", ["Đã tắt: "] = "Disabled: ", ["Đã sao chép: "] = "Copied: ",
+	["Đã đổi ngôn ngữ"] = "Language changed", ["Không đọc được"] = "Unavailable", ["Đang tải..."] = "Loading...",
+	["Hãy chọn người chơi trước"] = "Select a player first", ["Môi trường này không hỗ trợ"] = "Not supported here",
+	["Không tìm thấy server phù hợp"] = "No suitable server found", ["Đã nhận Dụng cụ TP (chạm để dịch chuyển)"] = "Got TP Tool (tap to teleport)",
+	["Bạn đã có Dụng cụ TP"] = "You already have the TP Tool",
+	-- Trang chủ
+	["Chế độ thần thánh (Client)"] = "God Mode (Client)", ["Chống fling"] = "Anti Fling", ["Xuyên tường"] = "Noclip",
+	["Bay"] = "Fly", ["Tốc độ bay"] = "Fly speed", ["Bay V2"] = "Fly V2", ["Tốc độ bay V2"] = "Fly V2 speed",
+	["Tốc độ chạy"] = "Walk speed", ["Tốc độ V2"] = "Speed V2", ["Tốc độ V2 (thêm)"] = "Speed V2 (extra)",
+	["Lực nhảy"] = "Jump power", ["Trọng lực"] = "Gravity", ["Nhảy vô hạn"] = "Infinite Jump",
+	["Đứng trên không"] = "Air Stand", ["The Flash"] = "The Flash", ["Animation siêu tốc"] = "Fast Animation",
+	["Tốc độ animation"] = "Animation speed", ["Trạng thái Humanoid:"] = "Humanoid State:",
+	["Bình thường"] = "Normal", ["Rơi tự do"] = "Freefall", ["Đứng dậy"] = "Get up", ["Ngã"] = "Fall down",
+	-- Bầu trời
+	["Giờ trong ngày"] = "Time of day", ["Độ sáng"] = "Brightness", ["Phơi sáng"] = "Exposure",
+	["Màu bầu trời:"] = "Sky color:", ["Bầu trời cầu vồng"] = "Rainbow sky", ["Tắt Skybox"] = "Remove Skybox",
+	["Đặt lại bầu trời"] = "Reset sky",
+	-- Hiệu ứng
+	["Hiệu ứng chỉ mình bạn nhìn thấy (Client)."] = "Effects are visible only to you (Client).",
+	["Lửa"] = "Fire", ["Tia lửa"] = "Sparkles", ["Khói"] = "Smoke", ["Ánh sáng"] = "Light", ["Vệt đuôi"] = "Trail",
+	["Neon cơ thể"] = "Neon body", ["Bóng ma"] = "Ghost", ["Hào quang"] = "Aura",
+	-- Giải trí
+	["Disco (Client)"] = "Disco (Client)", ["Nhập ID nhạc..."] = "Enter music ID...", ["Phát nhạc"] = "Play music",
+	["Dừng nhạc"] = "Stop music", ["Âm lượng"] = "Volume", ["Xoay vòng"] = "Spin", ["Tốc độ xoay"] = "Spin speed",
+	["ID nhạc không hợp lệ"] = "Invalid music ID",
+	-- Người chơi
+	["Chưa chọn người chơi"] = "No player selected", ["Đã chọn: "] = "Selected: ",
+	["Định vị người chơi (ESP)"] = "Player ESP (Client)", ["Dịch chuyển đến người đã chọn"] = "Teleport to selected player",
+	["Theo dõi người đã chọn"] = "Spectate selected player", ["Dừng theo dõi"] = "Stop spectating",
+	["Làm mới danh sách"] = "Refresh list",
+	-- NPC
+	["Định vị NPC (ESP)"] = "NPC ESP (Client)", ["Gom tất cả NPC (Client)"] = "Bring All NPCs (Client)",
+	["Dịch chuyển đến NPC gần nhất"] = "Teleport to nearest NPC", ["Tạo NPC (Client)"] = "Create NPC (Client)",
+	["Xóa NPC đã tạo"] = "Delete created NPCs", ["Đếm NPC"] = "Count NPCs", ["Số NPC: "] = "NPC count: ",
+	["Không có NPC nào"] = "No NPC found",
+	-- Máy chủ
+	["Vào lại server (Rejoin)"] = "Rejoin Server", ["Đổi server"] = "Server Hop", ["Server ít người"] = "Low Player Server",
+	["Nhập JobId..."] = "Enter JobId...", ["Vào server theo JobId"] = "Join by JobId", ["Sao chép JobId"] = "Copy JobId",
+	["Sao chép link game"] = "Copy game link",
+	-- Công cụ
+	["Dụng cụ TP"] = "Get TP Tool", ["Nhân đôi dụng cụ (Client)"] = "Dupe Tool (Client)", ["Thả công cụ"] = "Drop tools",
+	["Tương tác nhanh"] = "Fast Interact", ["Chống AFK"] = "Anti AFK",
+	-- Giao diện
+	["Màu chủ đạo:"] = "Theme color:", ["Hiệu ứng cầu vồng:"] = "Rainbow themes:", ["Giao diện: "] = "Theme: ",
+	-- Thế giới
+	["Nhìn trong bóng tối (Client)"] = "Fullbright (Client)", ["Xóa sương mù (Client)"] = "No Fog (Client)",
+	["Xray (Client)"] = "Xray (Client)", ["Tầm nhìn FOV"] = "Field of view", ["Bẻ khóa camera"] = "Camera Unlock",
+	["Quan sát thế giới"] = "World Scan", ["Đã bẻ khóa camera"] = "Camera unlocked",
+	-- Ngôn ngữ
+	["Chọn ngôn ngữ:"] = "Choose language:", ["Tiếng Việt"] = "Tiếng Việt", ["English"] = "English",
+	-- Thông tin
+	["Tên hiển thị"] = "Display name", ["Tên tài khoản"] = "Username", ["ID Roblox"] = "Roblox ID", ["ID game"] = "Game ID",
+	["Bản đồ"] = "Map", ["Đăng nhập lúc"] = "Logged in at", ["Số Robux"] = "Robux", ["Ngày tạo tài khoản"] = "Account created",
+	["FPS / Ping"] = "FPS / Ping",
+	-- Khác
+	["Hồi sinh tại chỗ chết"] = "Respawn At Death Spot", ["Giảm lag"] = "Reduce lag", ["Giới hạn FPS"] = "FPS cap",
+	["Đặt lại nhân vật"] = "Reset character", ["Không hỗ trợ giới hạn FPS ở đây"] = "FPS cap not supported here",
+	-- Tạo Script
+	["Viết code Lua của bạn ở đây..."] = "Write your Lua code here...", ["Chạy"] = "Run", ["Xóa"] = "Clear",
+	["Lưu"] = "Save", ["Tải"] = "Load", ["Không hỗ trợ loadstring"] = "loadstring not supported",
+	["Đã chạy xong"] = "Done", ["Đã lưu"] = "Saved", ["Đã tải"] = "Loaded", ["Không có file"] = "No file",
+	-- Kính lỏng / Gui
+	["Kính lỏng (Glass UI)"] = "Liquid Glass UI", ["Mã màu HEX (#RRGGBB)"] = "HEX color (#RRGGBB)",
+	["Độ trong kính (10 - 95)"] = "Glass clarity (10 - 95)", ["Kính cầu vồng"] = "Rainbow glass", ["Đặt lại kính"] = "Reset glass",
+	["Trong suốt: Tổng thể"] = "Transparency: Overall", ["Trong suốt: Nền"] = "Transparency: Background",
+	["Trong suốt: Nút"] = "Transparency: Buttons", ["Trong suốt: Viền"] = "Transparency: Border",
+	["Trong suốt: Chữ"] = "Transparency: Text", ["Phát sáng viền"] = "Border glow", ["Đặt lại Gui"] = "Reset Gui",
+	-- Màu chữ
+	["Mặc định"] = "Default", ["Chữ cầu vồng"] = "Rainbow text", ["Màu chữ:"] = "Text color:",
+	-- Trang chủ lời chào
+	["Phím tắt bật/tắt menu: RightShift. Kéo thanh tiêu đề để di chuyển menu."] = "Hotkey to toggle menu: RightShift. Drag the title bar to move the menu.",
+	["Chức năng (Client) chỉ tác động lên máy của bạn."] = "(Client) features only affect your own device.",
+})
+
+local lang = cfg.Lang == "EN" and "EN" or "VI"
+local function tr(s)
+	if lang == "EN" then return EN[s] or s end
+	return s
+end
+
+local langUpdaters = {}
+local function bind(obj, vi, prop)
+	prop = prop or "Text"
+	obj[prop] = tr(vi)
+	table.insert(langUpdaters, function() obj[prop] = tr(vi) end)
+end
+
+-- ================= TIỆN ÍCH GUI =================
+local function corner(o, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r)
+	c.Parent = o
+	return c
+end
+
+local function tween(o, t, p)
+	local tw = TweenService:Create(o, t, p)
+	tw:Play()
+	return tw
+end
+
+local orderCounter = setmetatable({}, {__mode = "k"})
+local function place(obj, parent)
+	orderCounter[parent] = (orderCounter[parent] or 0) + 1
+	obj.LayoutOrder = orderCounter[parent]
+	obj.Parent = parent
+	return obj
+end
+
+local function listLayout(parent, pad)
+	local l = Instance.new("UIListLayout")
+	l.Padding = UDim.new(0, pad)
+	l.SortOrder = Enum.SortOrder.LayoutOrder
+	l.Parent = parent
+	return l
+end
+
+-- Sổ đăng ký
+local accentObjs, toggleRefs, surfaces, strokes, texts, items = {}, {}, {}, {}, {}, {}
+local btnT, textT = 0, 0
+local curTextColor = Color3.new(1, 1, 1)
+local selectedBtn
+local activeOrder = {}
+local activeLabel
+local currentTabEntry
+local autoFloatHook
+
+local function refreshActive()
+	if not activeLabel then return end
+	local names = {}
+	for _, vi in ipairs(activeOrder) do table.insert(names, tr(vi)) end
+	activeLabel.Text = tr("Đang bật:") .. " " .. (#names > 0 and table.concat(names, ", ") or tr("Không có"))
+end
+table.insert(langUpdaters, refreshActive)
+
+local function accentColor() return Color3.fromRGB(cfg.Accent[1], cfg.Accent[2], cfg.Accent[3]) end
+local function track(obj, prop) table.insert(accentObjs, {obj, prop}) obj[prop] = accentColor() end
+local function surf(o) table.insert(surfaces, o) o.BackgroundTransparency = btnT return o end
+local function stk(o) table.insert(strokes, o) return o end
+local function txt(o) table.insert(texts, o) o.TextTransparency = textT o.TextColor3 = curTextColor return o end
+local function reg(frame, vi) table.insert(items, {frame = frame, vi = vi}) end
+
+local function applyAccent(c)
+	for _, e in ipairs(accentObjs) do e[1][e[2]] = c end
+	for _, t in ipairs(toggleRefs) do
+		if t.get() then
+			t.pill.BackgroundColor3 = c
+			t.stroke.Color = c
+			t.row.BackgroundColor3 = BTN_BG:Lerp(c, 0.22)
+		end
+	end
+	if selectedBtn then selectedBtn.BackgroundColor3 = c end
+end
+
+function FN.setStaticAccent(c)
+	cfg.Theme = "static"
+	cfg.Accent = {math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5)}
+	applyAccent(c)
+	scheduleSave()
+end
+
+local function applyTextColor(c)
+	curTextColor = c
+	for _, t in ipairs(texts) do t.TextColor3 = c end
+end
+
+-- ================= GUI CHÍNH =================
+do
+	local old = player:WaitForChild("PlayerGui"):FindFirstChild("MenuGui")
+	if old then old:Destroy() end
+end
+local gui = Instance.new("ScreenGui")
+gui.Name = "MenuGui"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local function notify(text)
+	local t = Instance.new("TextLabel")
+	t.AnchorPoint = Vector2.new(0.5, 1)
+	t.Position = UDim2.new(0.5, 0, 1, -24)
+	t.Size = UDim2.fromOffset(0, 36)
+	t.AutomaticSize = Enum.AutomaticSize.X
+	t.BackgroundColor3 = BG
+	t.Text = text
+	t.Font = Enum.Font.GothamMedium
+	t.TextSize = 14
+	t.TextColor3 = Color3.new(1, 1, 1)
+	t.ZIndex = 50
+	t.Parent = gui
+	corner(t, 10)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 16), UDim.new(0, 16)
+	pad.Parent = t
+	local s = Instance.new("UIStroke")
+	s.Color = accentColor()
+	s.Thickness = 1.5
+	s.Parent = t
+	task.delay(2, function()
+		tween(t, TweenInfo.new(0.3), {BackgroundTransparency = 1, TextTransparency = 1})
+		tween(s, TweenInfo.new(0.3), {Transparency = 1})
+		task.wait(0.3)
+		t:Destroy()
+	end)
+end
+
+-- Biên cho phép của nút kéo được: tránh thanh Roblox ở mép trên (64) và không ra khỏi màn hình
+function FN.bounds(w, h)
+	local vs = gui.AbsoluteSize
+	if vs.X < 100 or vs.Y < 100 then vs = workspace.CurrentCamera.ViewportSize end
+	return 0, math.max(0, vs.X - w), 64, math.max(64, vs.Y - h)
+end
+
+-- Chỉ nhận chuyển động của ĐÚNG ngón tay (hoặc chuột) đã bắt đầu kéo
+function FN.isDragMove(dragInput, i)
+	if not dragInput then return false end
+	if dragInput.UserInputState == Enum.UserInputState.End then return false end
+	if dragInput.UserInputType == Enum.UserInputType.Touch then return i == dragInput end
+	return i.UserInputType == Enum.UserInputType.MouseMovement
+end
+
+-- Nút bật/tắt (ảnh)
+local toggle = Instance.new("ImageButton")
+toggle.Size = UDim2.fromOffset(60, 60)
+toggle.AnchorPoint = Vector2.new(0, 0.5)
+toggle.Position = UDim2.new(0, 12, 0.5, 0)
+toggle.BackgroundColor3 = BG
+toggle.Image = IMAGE_ID
+toggle.ScaleType = Enum.ScaleType.Fit
+toggle.AutoButtonColor = false
+toggle.Parent = gui
+corner(toggle, 30)
+local tPad = Instance.new("UIPadding")
+tPad.PaddingTop, tPad.PaddingBottom = UDim.new(0, 7), UDim.new(0, 7)
+tPad.PaddingLeft, tPad.PaddingRight = UDim.new(0, 7), UDim.new(0, 7)
+tPad.Parent = toggle
+local toggleStroke = Instance.new("UIStroke")
+toggleStroke.Thickness = 3
+toggleStroke.Parent = toggle
+track(toggleStroke, "Color")
+stk(toggleStroke)
+
+-- Khung menu (CanvasGroup để chỉnh trong suốt tổng thể)
+local MENU_SIZE = UDim2.fromScale(0.64, 0.86)
+if cfg.MenuSize then
+	local vp = workspace.CurrentCamera.ViewportSize
+	local w = math.clamp(cfg.MenuSize[1], 300, math.max(300, vp.X * 0.95))
+	local h = math.clamp(cfg.MenuSize[2], 220, math.max(220, vp.Y * 0.95))
+	MENU_SIZE = UDim2.fromOffset(w, h)
+end
+local menu = Instance.new("CanvasGroup")
+menu.AnchorPoint = Vector2.new(0.5, 0.5)
+menu.Position = UDim2.fromScale(0.5, 0.5)
+menu.Size = UDim2.fromOffset(0, 0)
+menu.BackgroundColor3 = BG
+menu.Visible = false
+menu.Parent = gui
+corner(menu, 16)
+local sizeLimit = Instance.new("UISizeConstraint")
+sizeLimit.MaxSize = Vector2.new(1000, 700)
+sizeLimit.Parent = menu
+local menuStroke = Instance.new("UIStroke")
+menuStroke.Thickness = 2
+menuStroke.Parent = menu
+track(menuStroke, "Color")
+stk(menuStroke)
+
+-- Header
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 56)
+header.BackgroundTransparency = 1
+header.Parent = menu
+
+local logo = Instance.new("ImageLabel")
+logo.Size = UDim2.fromOffset(38, 38)
+logo.Position = UDim2.fromOffset(12, 9)
+logo.BackgroundTransparency = 1
+logo.Image = IMAGE_ID
+logo.ScaleType = Enum.ScaleType.Fit
+logo.Parent = header
+corner(logo, 8)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -270, 1, 0)
+title.Position = UDim2.fromOffset(58, 0)
+title.BackgroundTransparency = 1
+title.Text = "KIET - TH 🇻🇳"
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextTrun
